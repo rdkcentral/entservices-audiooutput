@@ -249,6 +249,7 @@ namespace Plugin {
 
         void SendNotify(bool dolbyAtmosExperience);
         void SendVolumeLevelNotify(const string& audioPort, uint32_t volumeLevel);
+        bool GetArcStatus();
         void SendMuteStatusNotify(const string& audioPort, bool muted);
         void NotifyIfAtmosExperienceChanged(Exchange::IAudioOutput::AudioModes mode, bool cap);
         void ReevaluateAtmosExperience();

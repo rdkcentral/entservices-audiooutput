@@ -335,7 +335,18 @@ namespace Plugin {
     	}
 		int level = volumeLevel;
         success = true;
-        string audioport = (! audioPort.empty()) ? audioPort : "HDMI0";
+        string audioport;
+        if (audioPort.empty()){
+            if (TV == searchRdkProfile()) {
+                audioport = (GetArcStatus()) ? "HDMI_ARC0" : "SPEAKER0";
+            }
+            else {
+                audioport = "HDMI0";
+            }
+        }
+        else {
+            audioport = audioPort;
+        }
 		LOGWARN("AudioOutputImplementation::SetVolumeLevel called for Audio Port :%s with volumeLevel:%d\n", audioport.c_str(), level);
 		{
             const int32_t audioHandle = DSHelper::getCachedAudioPortHandle(audioport);
@@ -383,7 +394,18 @@ namespace Plugin {
    
         static bool cache_muted = false;
         success = true;
-        string audioport = (! audioPort.empty()) ? audioPort : "HDMI0";
+        string audioport;
+        if (audioPort.empty()){
+            if (TV == searchRdkProfile()) {
+                audioport = (GetArcStatus()) ? "HDMI_ARC0" : "SPEAKER0";
+            }
+            else {
+                audioport = "HDMI0";
+            }
+        }
+        else {
+            audioport = audioPort;
+        }
         LOGWARN("AudioOutputImplementation::SetMuted called for Audio Port :%s with muted:%s\n", audioport.c_str(), muted ? "true" : "false");
 		{
             const int32_t audioHandle = DSHelper::getCachedAudioPortHandle(audioport);
@@ -422,7 +444,18 @@ namespace Plugin {
     {
 		success = true;
         float level = 0;
-		string audioport = (! audioPort.empty()) ? audioPort : "HDMI0";
+		string audioport;
+        if (audioPort.empty()){
+            if (TV == searchRdkProfile()) {
+                audioport = (GetArcStatus()) ? "HDMI_ARC0" : "SPEAKER0";
+            }
+            else {
+                audioport = "HDMI0";
+            }
+        }
+        else {
+            audioport = audioPort;
+        }
         // DS_IARM: HDMI_ARC0 uses cached hdmiArcVolumeLevel (updated via CEC onArcAudioStatusEventHandler)
         if (audioport == "HDMI_ARC0") {
             level = hdmiArcVolumeLevel;
@@ -469,7 +502,18 @@ namespace Plugin {
 	
         success = true;
         bool muteStatus = false;
-        string audioport = (! audioPort.empty()) ? audioPort : "HDMI0";
+        string audioport;
+        if (audioPort.empty()){
+            if (TV == searchRdkProfile()) {
+                audioport = (GetArcStatus()) ? "HDMI_ARC0" : "SPEAKER0";
+            }
+            else {
+                audioport = "HDMI0";
+            }
+        }
+        else {
+            audioport = audioPort;
+        }
 		LOGWARN("AudioOutputImplementation::GetMuted called for Audio Port :%s\n", audioport.c_str());
         {
           const int32_t audioHandle = DSHelper::getCachedAudioPortHandle(audioport);
@@ -626,6 +670,30 @@ namespace Plugin {
             obs->OnMuteStatusChanged(audioPort, muted);
             obs->Release();
         }
+    }
+
+     // -------------------------------------------------------------------------
+    // Private: GetArcStatus
+    // checks if HDMI ARC is enabled or not
+    // -------------------------------------------------------------------------
+
+    bool AudioOutputImplementation::GetArcStatus()
+    {
+        bool arcEnabled = false;
+        Core::SystemInfo::SetEnvironment(_T("THUNDER_ACCESS"), _T("127.0.0.1:9998"));
+        WPEFramework::JSONRPC::LinkType<Core::JSON::IElement> dsClient(
+            _T("org.rdk.DisplaySettings.1"), _T("org.rdk.DisplaySettings.1"), false, _T(""));
+        JsonObject params;
+        JsonObject result;
+        params["audioPort"] = "HDMI_ARC0";
+        if (dsClient.Invoke<JsonObject, JsonObject>(2000, "getEnableAudioPort", params, result) == Core::ERROR_NONE) {
+            arcEnabled = result["enable"].Boolean();
+            LOGINFO("GetArcStatus: getEnableAudioPort(HDMI_ARC0) = %s", arcEnabled ? "true" : "false");
+        } 
+        else {
+            LOGWARN("GetArcStatus: getEnableAudioPort JSON-RPC failed");
+        }
+        return arcEnabled;
     }
 
     // -------------------------------------------------------------------------
