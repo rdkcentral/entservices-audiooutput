@@ -335,18 +335,7 @@ namespace Plugin {
     	}
 		int level = volumeLevel;
         success = true;
-        string audioport;
-        if (audioPort.empty()){
-            if (TV == searchRdkProfile()) {
-                audioport = (GetArcStatus()) ? "HDMI_ARC0" : "SPEAKER0";
-            }
-            else {
-                audioport = "HDMI0";
-            }
-        }
-        else {
-            audioport = audioPort;
-        }
+        string audioport = ResolveAudioPort(audioPort);
 		LOGWARN("AudioOutputImplementation::SetVolumeLevel called for Audio Port :%s with volumeLevel:%d\n", audioport.c_str(), level);
 		{
             const int32_t audioHandle = DSHelper::getCachedAudioPortHandle(audioport);
@@ -394,18 +383,7 @@ namespace Plugin {
    
         static bool cache_muted = false;
         success = true;
-        string audioport;
-        if (audioPort.empty()){
-            if (TV == searchRdkProfile()) {
-                audioport = (GetArcStatus()) ? "HDMI_ARC0" : "SPEAKER0";
-            }
-            else {
-                audioport = "HDMI0";
-            }
-        }
-        else {
-            audioport = audioPort;
-        }
+        string audioport = ResolveAudioPort(audioPort);
         LOGWARN("AudioOutputImplementation::SetMuted called for Audio Port :%s with muted:%s\n", audioport.c_str(), muted ? "true" : "false");
 		{
             const int32_t audioHandle = DSHelper::getCachedAudioPortHandle(audioport);
@@ -444,18 +422,7 @@ namespace Plugin {
     {
 		success = true;
         float level = 0;
-		string audioport;
-        if (audioPort.empty()){
-            if (TV == searchRdkProfile()) {
-                audioport = (GetArcStatus()) ? "HDMI_ARC0" : "SPEAKER0";
-            }
-            else {
-                audioport = "HDMI0";
-            }
-        }
-        else {
-            audioport = audioPort;
-        }
+        string audioport = ResolveAudioPort(audioPort);
         // DS_IARM: HDMI_ARC0 uses cached hdmiArcVolumeLevel (updated via CEC onArcAudioStatusEventHandler)
         if (audioport == "HDMI_ARC0") {
             level = hdmiArcVolumeLevel;
@@ -502,18 +469,7 @@ namespace Plugin {
 	
         success = true;
         bool muteStatus = false;
-        string audioport;
-        if (audioPort.empty()){
-            if (TV == searchRdkProfile()) {
-                audioport = (GetArcStatus()) ? "HDMI_ARC0" : "SPEAKER0";
-            }
-            else {
-                audioport = "HDMI0";
-            }
-        }
-        else {
-            audioport = audioPort;
-        }
+        string audioport = ResolveAudioPort(audioPort);
 		LOGWARN("AudioOutputImplementation::GetMuted called for Audio Port :%s\n", audioport.c_str());
         {
           const int32_t audioHandle = DSHelper::getCachedAudioPortHandle(audioport);
@@ -670,6 +626,27 @@ namespace Plugin {
             obs->OnMuteStatusChanged(audioPort, muted);
             obs->Release();
         }
+    }
+
+    // Empty port defaults: TV -> HDMI_ARC0 only when ARC is enabled AND connected, else SPEAKER0; STB -> HDMI0.
+    string AudioOutputImplementation::ResolveAudioPort(const string& audioPort)
+    {
+        if (!audioPort.empty()) {
+            return audioPort;
+        }
+        if (TV != searchRdkProfile()) {
+            return "HDMI0";
+        }
+        bool arcUsable = false;
+        if (GetArcStatus()) {
+            auto* audio = DSHelper::AcquireSubInterface<Exchange::IDeviceSettingsAudio>();
+            if (audio != nullptr) {
+                int32_t handle = INVALID_DS_HANDLE;
+                arcUsable = DSHelper::isAudioOutputPortConnected(audio, "HDMI_ARC0", handle);
+                audio->Release();
+            }
+        }
+        return arcUsable ? "HDMI_ARC0" : "SPEAKER0";
     }
 
      // -------------------------------------------------------------------------
