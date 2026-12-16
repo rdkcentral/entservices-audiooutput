@@ -632,9 +632,11 @@ namespace Plugin {
     string AudioOutputImplementation::ResolveAudioPort(const string& audioPort)
     {
         if (!audioPort.empty()) {
+			LOGINFO("ResolveAudioPort: Audioport is not empty");
             return audioPort;
         }
         if (TV != searchRdkProfile()) {
+			LOGINFO("ResolveAudioPort: Device Type STB detected, choosing default audio port");
             return "HDMI0";
         }
         bool arcUsable = false;
@@ -643,6 +645,7 @@ namespace Plugin {
             if (audio != nullptr) {
                 int32_t handle = INVALID_DS_HANDLE;
                 arcUsable = DSHelper::isAudioOutputPortConnected(audio, "HDMI_ARC0", handle);
+				LOGINFO("ResolveAudioPort: HDMI_ARC0 is connected:%s\n",arcUsable ? "true" : "false");
                 audio->Release();
             }
         }
