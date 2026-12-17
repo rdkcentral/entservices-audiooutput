@@ -335,7 +335,7 @@ namespace Plugin {
     	}
 		int level = volumeLevel;
         success = true;
-        string audioport = ResolveAudioPort(audioPort);
+        string audioport = (! audioPort.empty()) ? audioPort : getDefaultAudioPort();
 		LOGWARN("AudioOutputImplementation::SetVolumeLevel called for Audio Port :%s with volumeLevel:%d\n", audioport.c_str(), level);
 		{
             const int32_t audioHandle = DSHelper::getCachedAudioPortHandle(audioport);
@@ -383,7 +383,7 @@ namespace Plugin {
    
         static bool cache_muted = false;
         success = true;
-        string audioport = ResolveAudioPort(audioPort);
+        string audioport = (! audioPort.empty()) ? audioPort : getDefaultAudioPort();
         LOGWARN("AudioOutputImplementation::SetMuted called for Audio Port :%s with muted:%s\n", audioport.c_str(), muted ? "true" : "false");
 		{
             const int32_t audioHandle = DSHelper::getCachedAudioPortHandle(audioport);
@@ -422,7 +422,7 @@ namespace Plugin {
     {
 		success = true;
         float level = 0;
-        string audioport = ResolveAudioPort(audioPort);
+        string audioport = (! audioPort.empty()) ? audioPort : getDefaultAudioPort();
         // DS_IARM: HDMI_ARC0 uses cached hdmiArcVolumeLevel (updated via CEC onArcAudioStatusEventHandler)
         if (audioport == "HDMI_ARC0") {
             level = hdmiArcVolumeLevel;
@@ -469,7 +469,7 @@ namespace Plugin {
 	
         success = true;
         bool muteStatus = false;
-        string audioport = ResolveAudioPort(audioPort);
+        string audioport = (! audioPort.empty()) ? audioPort : getDefaultAudioPort();
 		LOGWARN("AudioOutputImplementation::GetMuted called for Audio Port :%s\n", audioport.c_str());
         {
           const int32_t audioHandle = DSHelper::getCachedAudioPortHandle(audioport);
@@ -629,14 +629,10 @@ namespace Plugin {
     }
 
     // Empty port defaults: TV -> HDMI_ARC0 only when ARC is enabled AND connected, else SPEAKER0; STB -> HDMI0.
-    string AudioOutputImplementation::ResolveAudioPort(const string& audioPort)
+    string AudioOutputImplementation::getDefaultAudioPort(const string& audioPort)
     {
-        if (!audioPort.empty()) {
-			LOGINFO("ResolveAudioPort: Audioport is not empty");
-            return audioPort;
-        }
         if (TV != searchRdkProfile()) {
-			LOGINFO("ResolveAudioPort: Device Type STB detected, choosing default audio port");
+			LOGINFO("getDefaultAudioPort: Device Type STB detected, choosing default audio port");
             return "HDMI0";
         }
         bool arcUsable = false;
@@ -645,7 +641,7 @@ namespace Plugin {
             if (audio != nullptr) {
                 int32_t handle = INVALID_DS_HANDLE;
                 arcUsable = DSHelper::isAudioOutputPortConnected(audio, "HDMI_ARC0", handle);
-				LOGINFO("ResolveAudioPort: HDMI_ARC0 is connected:%s\n",arcUsable ? "true" : "false");
+				LOGINFO("getDefaultAudioPort: HDMI_ARC0 is connected:%s\n",arcUsable ? "true" : "false");
                 audio->Release();
             }
         }
