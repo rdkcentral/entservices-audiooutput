@@ -54,8 +54,8 @@ on:
 env:
   BUILD_TYPE: Debug
   REPO_NAME: "audiooutput"
-  THUNDER_TOOLS_COMMIT_SHA: "d5dd83c7c19c49c7f25c558c126500bd2d64f7a4"
-  THUNDER_COMMIT_SHA: "2c0fcc5529e7da734be558ca6efa05d934dcce31"
+  THUNDER_TOOLS_COMMIT_SHA: "062634ddc942ca663fe50029d00978f513213ac7"
+  THUNDER_COMMIT_SHA: "9083e68989331a09a9228fc657269a237c9f0d33"
   INTERFACES_REF: "develop"
   TESTFRAMEWORK_REF: "2.1.5"
 
@@ -251,11 +251,37 @@ jobs:
           cmake --install build/ThunderTools
 
       # L2 Thunder: port 9998 (test runner connects via COM-RPC on localhost:9998)
+      - name: Build opentelemetry-cpp
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --branch v1.23.0 --depth 1 https://github.com/open-telemetry/opentelemetry-cpp.git
+          cmake -G Ninja -S opentelemetry-cpp -B build/opentelemetry-cpp \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/install/usr" \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DBUILD_SHARED_LIBS=ON \
+            -DBUILD_TESTING=OFF \
+            -DWITH_BENCHMARK=OFF \
+            -DWITH_EXAMPLES=OFF \
+            -DWITH_OTLP_HTTP=ON \
+            -DWITH_OTLP_GRPC=OFF \
+            -DWITH_ABSEIL=OFF
+          cmake --build build/opentelemetry-cpp -j8
+          cmake --install build/opentelemetry-cpp
+
+      - name: Create Thunder CURL include
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: echo 'find_package(CURL REQUIRED)' > "$GITHUB_WORKSPACE/thunder_find_curl.cmake"
+
       - name: Build Thunder
         run: >
           cmake -G Ninja
           -S "$GITHUB_WORKSPACE/Thunder"
           -B build/Thunder
+          -DWPEFRAMEWORK_OPENTELEMETRY=ON
+          -DW3C_TRACE_CONTEXT_ENABLED=ON
+          -DCMAKE_PROJECT_INCLUDE="$GITHUB_WORKSPACE/thunder_find_curl.cmake"
+          -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/install/usr"
           -DMESSAGING=ON
           -DPROTOCOLS=ON
           -DHIDE_NON_EXTERNAL_SYMBOLS=OFF
@@ -445,6 +471,7 @@ jobs:
           -DUSE_THUNDER_R4=ON
           -DHIDE_NON_EXTERNAL_SYMBOLS=OFF
           -DPLUGIN_HELPERS=ON
+          -DENABLE_OPENTELEMETRY=ON
           "-DCMAKE_CXX_FLAGS=
           -I$GITHUB_WORKSPACE/entservices-testframework/Tests/headers
           -I$GITHUB_WORKSPACE/entservices-testframework/Tests/headers/rdk/iarmbus
