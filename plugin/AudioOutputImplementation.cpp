@@ -471,6 +471,12 @@ namespace Plugin {
         bool muteStatus = false;
         string audioport = (! audioPort.empty()) ? audioPort : getDefaultAudioPort();
 		LOGWARN("AudioOutputImplementation::GetMuted called for Audio Port :%s\n", audioport.c_str());
+         // DS HAL does not support mute query on HDMI_ARC0 (dsERR_OPERATION_NOT_SUPPORTED); use CEC-reported AVR mute status
+        if (audioport == "HDMI_ARC0") {
+            muted = hdmiArcMuteStatus;
+            affectedAudioPort = std::move(audioport);
+            return Core::ERROR_NONE;
+        }
         {
           const int32_t audioHandle = DSHelper::getCachedAudioPortHandle(audioport);
           if (INVALID_DS_HANDLE != audioHandle) {
