@@ -335,7 +335,7 @@ namespace Plugin {
     	}
 		int level = volumeLevel;
         success = true;
-        string audioport = (! audioPort.empty()) ? audioPort : "HDMI0";
+        string audioport = (! audioPort.empty()) ? audioPort : getDefaultAudioPort();
 		LOGWARN("AudioOutputImplementation::SetVolumeLevel called for Audio Port :%s with volumeLevel:%d\n", audioport.c_str(), level);
 		{
             const int32_t audioHandle = DSHelper::getCachedAudioPortHandle(audioport);
@@ -383,7 +383,7 @@ namespace Plugin {
    
         static bool cache_muted = false;
         success = true;
-        string audioport = (! audioPort.empty()) ? audioPort : "HDMI0";
+        string audioport = (! audioPort.empty()) ? audioPort : getDefaultAudioPort();
         LOGWARN("AudioOutputImplementation::SetMuted called for Audio Port :%s with muted:%s\n", audioport.c_str(), muted ? "true" : "false");
 		{
             const int32_t audioHandle = DSHelper::getCachedAudioPortHandle(audioport);
@@ -422,7 +422,7 @@ namespace Plugin {
     {
 		success = true;
         float level = 0;
-		string audioport = (! audioPort.empty()) ? audioPort : "HDMI0";
+        string audioport = (! audioPort.empty()) ? audioPort : getDefaultAudioPort();
         // DS_IARM: HDMI_ARC0 uses cached hdmiArcVolumeLevel (updated via CEC onArcAudioStatusEventHandler)
         if (audioport == "HDMI_ARC0") {
             level = hdmiArcVolumeLevel;
@@ -469,8 +469,14 @@ namespace Plugin {
 	
         success = true;
         bool muteStatus = false;
-        string audioport = (! audioPort.empty()) ? audioPort : "HDMI0";
+        string audioport = (! audioPort.empty()) ? audioPort : getDefaultAudioPort();
 		LOGWARN("AudioOutputImplementation::GetMuted called for Audio Port :%s\n", audioport.c_str());
+         // DS HAL does not support mute query on HDMI_ARC0 (dsERR_OPERATION_NOT_SUPPORTED); use CEC-reported AVR mute status
+        if (audioport == "HDMI_ARC0") {
+            muted = hdmiArcMuteStatus;
+            affectedAudioPort = std::move(audioport);
+            return Core::ERROR_NONE;
+        }
         {
           const int32_t audioHandle = DSHelper::getCachedAudioPortHandle(audioport);
           if (INVALID_DS_HANDLE != audioHandle) {
@@ -626,6 +632,50 @@ namespace Plugin {
             obs->OnMuteStatusChanged(audioPort, muted);
             obs->Release();
         }
+    }
+
+    // Empty port defaults: TV -> HDMI_ARC0 only when ARC is enabled AND connected, else SPEAKER0; STB -> HDMI0.
+    string AudioOutputImplementation::getDefaultAudioPort()
+    {
+        if (TV != searchRdkProfile()) {
+			LOGINFO("getDefaultAudioPort: Device Type STB detected, choosing default audio port");
+            return "HDMI0";
+        }
+        bool arcUsable = false;
+        if (getArcStatus()) {
+            auto* audio = DSHelper::AcquireSubInterface<Exchange::IDeviceSettingsAudio>();
+            if (audio != nullptr) {
+                int32_t handle = INVALID_DS_HANDLE;
+                arcUsable = DSHelper::isAudioOutputPortConnected(audio, "HDMI_ARC0", handle);
+				LOGINFO("getDefaultAudioPort: HDMI_ARC0 is connected:%s\n",arcUsable ? "true" : "false");
+                audio->Release();
+            }
+        }
+        return arcUsable ? "HDMI_ARC0" : "SPEAKER0";
+    }
+
+     // -------------------------------------------------------------------------
+    // Private: getArcStatus
+    // checks if HDMI ARC is enabled or not
+    // -------------------------------------------------------------------------
+
+    bool AudioOutputImplementation::getArcStatus()
+    {
+        bool arcEnabled = false;
+        Core::SystemInfo::SetEnvironment(_T("THUNDER_ACCESS"), _T("127.0.0.1:9998"));
+        WPEFramework::JSONRPC::LinkType<Core::JSON::IElement> dsClient(
+            _T("org.rdk.DisplaySettings.1"), _T("org.rdk.DisplaySettings.1"), false, _T(""));
+        JsonObject params;
+        JsonObject result;
+        params["audioPort"] = "HDMI_ARC0";
+        if (dsClient.Invoke<JsonObject, JsonObject>(2000, "getEnableAudioPort", params, result) == Core::ERROR_NONE) {
+            arcEnabled = result["enable"].Boolean();
+            LOGINFO("getArcStatus: getEnableAudioPort(HDMI_ARC0) = %s", arcEnabled ? "true" : "false");
+        } 
+        else {
+            LOGWARN("getArcStatus: getEnableAudioPort JSON-RPC failed");
+        }
+        return arcEnabled;
     }
 
     // -------------------------------------------------------------------------
