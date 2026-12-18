@@ -629,14 +629,14 @@ namespace Plugin {
     }
 
     // Empty port defaults: TV -> HDMI_ARC0 only when ARC is enabled AND connected, else SPEAKER0; STB -> HDMI0.
-    string AudioOutputImplementation::getDefaultAudioPort(const string& audioPort)
+    string AudioOutputImplementation::getDefaultAudioPort()
     {
         if (TV != searchRdkProfile()) {
 			LOGINFO("getDefaultAudioPort: Device Type STB detected, choosing default audio port");
             return "HDMI0";
         }
         bool arcUsable = false;
-        if (GetArcStatus()) {
+        if (getArcStatus()) {
             auto* audio = DSHelper::AcquireSubInterface<Exchange::IDeviceSettingsAudio>();
             if (audio != nullptr) {
                 int32_t handle = INVALID_DS_HANDLE;
@@ -649,11 +649,11 @@ namespace Plugin {
     }
 
      // -------------------------------------------------------------------------
-    // Private: GetArcStatus
+    // Private: getArcStatus
     // checks if HDMI ARC is enabled or not
     // -------------------------------------------------------------------------
 
-    bool AudioOutputImplementation::GetArcStatus()
+    bool AudioOutputImplementation::getArcStatus()
     {
         bool arcEnabled = false;
         Core::SystemInfo::SetEnvironment(_T("THUNDER_ACCESS"), _T("127.0.0.1:9998"));
@@ -664,10 +664,10 @@ namespace Plugin {
         params["audioPort"] = "HDMI_ARC0";
         if (dsClient.Invoke<JsonObject, JsonObject>(2000, "getEnableAudioPort", params, result) == Core::ERROR_NONE) {
             arcEnabled = result["enable"].Boolean();
-            LOGINFO("GetArcStatus: getEnableAudioPort(HDMI_ARC0) = %s", arcEnabled ? "true" : "false");
+            LOGINFO("getArcStatus: getEnableAudioPort(HDMI_ARC0) = %s", arcEnabled ? "true" : "false");
         } 
         else {
-            LOGWARN("GetArcStatus: getEnableAudioPort JSON-RPC failed");
+            LOGWARN("getArcStatus: getEnableAudioPort JSON-RPC failed");
         }
         return arcEnabled;
     }
