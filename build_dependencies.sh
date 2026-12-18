@@ -20,6 +20,8 @@
 set -x
 set -e
 ##############################
+THUNDER_TOOLS_COMMIT_SHA="062634ddc942ca663fe50029d00978f513213ac7"
+THUNDER_COMMIT_SHA="9083e68989331a09a9228fc657269a237c9f0d33"
 GITHUB_WORKSPACE="${PWD}"
 ls -la ${GITHUB_WORKSPACE}
 cd ${GITHUB_WORKSPACE}
@@ -46,10 +48,14 @@ cd ..
 
 
 git clone --branch R4_4-RDK https://github.com/rdkcentral/ThunderTools.git
-git -C ThunderTools checkout 062634ddc942ca663fe50029d00978f513213ac7
+cd ThunderTools
+git checkout $THUNDER_TOOLS_COMMIT_SHA
+cd ..
 
 git clone --branch R4_4-RDK https://github.com/rdkcentral/Thunder.git
-git -C Thunder checkout 9083e68989331a09a9228fc657269a237c9f0d33
+cd Thunder
+git checkout $THUNDER_COMMIT_SHA
+cd ..
 
 git clone --branch develop https://github.com/rdkcentral/entservices-apis.git
 
@@ -57,8 +63,7 @@ cd ..
 git clone --branch develop https://github.com/rdkcentral/entservices-helpers.git
 cd "$GITHUB_WORKSPACE"
 
-git clone https://github.com/rdkcentral/entservices-testframework.git
-git -C entservices-testframework checkout d852b30b6827cd0cf24de55470817829d059649c
+git clone --branch 2.1.5 https://github.com/rdkcentral/entservices-testframework.git
 
 ############################
 # Build Thunder-Tools
